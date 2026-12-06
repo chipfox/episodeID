@@ -3,6 +3,7 @@ the same order Sonarr uses, so renamed files line up with Sonarr."""
 from __future__ import annotations
 
 import os
+import re
 import time
 
 import httpx
@@ -56,9 +57,8 @@ def _get(client: httpx.Client, path: str, params: dict | None = None) -> dict:
     raise TVDBError("TVDB authentication failed")
 
 
-def search_series(query: str) -> list[dict]:
-    with _client() as c:
-        data = _get(c, "/search", {"query": query, "type": "series"}).get("data") or []
+def _search_once(client: httpx.Client, query: str) -> list[dict]:
+    data = _get(client, "/search", {"query": query, "type": "series"}).get("data") or []
     out = []
     for d in data[:20]:
         imdb = next((x.get("id") for x in d.get("remote_ids") or []
@@ -74,6 +74,30 @@ def search_series(query: str) -> list[dict]:
             "imdb_id": imdb,
         })
     return out
+
+
+def _query_ladder(query: str) -> list[str]:
+    """TVDB /search tokenizes literally, so a possessive apostrophe
+    ("Mike Judge's Beavis and Butt-Head") matches nothing even though the
+    series exists. Try the exact words first, then apostrophe-free spellings.
+    Each step only runs when the previous one found nothing."""
+    steps = [query]
+    no_s = re.sub(r"['’]s(?=\s|$)", "", query)          # Mike Judge's X -> Mike Judge X
+    bare = re.sub(r"['’]", "", no_s)                    # any leftover apostrophes
+    for v in (no_s, bare):
+        v = re.sub(r"\s+", " ", v).strip()
+        if v and v not in steps:
+            steps.append(v)
+    return steps
+
+
+def search_series(query: str) -> list[dict]:
+    with _client() as c:
+        for q in _query_ladder(query):
+            hits = _search_once(c, q)
+            if hits:
+                return hits
+    return []
 
 
 def series_info(tvdb_id: int) -> dict:

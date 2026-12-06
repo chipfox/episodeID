@@ -32,7 +32,8 @@ jobs:
                    mislabel_rename reference_duplicate_guard reference_swap full_escalation \
                    paste_ref planner_claims duration_match cache_prune auth_naming check_files golden_check \
                    unknown_code_rename combined_spans spanmatch titlecard_result same_episode_files \
-                   audio_duplicate anchor_candidates proposal_approval titlecard_forced; do
+                   audio_duplicate anchor_candidates proposal_approval titlecard_forced \
+                   tvdb_search; do
             echo "::group::$t"
             EPID_TEST_DIR="$RUNNER_TEMP/$t" python "tests/${t}_test.py"
             echo "::endgroup::"

@@ -12,6 +12,11 @@ Changelog; release image tags identify their source commit.
   container's, so both Browse and library search found nothing; it is set to the
   in-container path.
 - The link reads **Browse Folders** (was "Browse folders instead…").
+- **TVDB search finds shows with possessive names.** TVDB's search endpoint
+  tokenizes literally, so "Mike Judge's Beavis and Butt-Head" returned nothing
+  even though the series exists; the search now retries apostrophe-free spellings
+  before giving up. The automatic folder match and the manual TVDB search box share
+  the same path, so both are fixed.
 
 ### Changed
 - **Protect episode decisions from concurrent edits.** Slow evidence checks run
