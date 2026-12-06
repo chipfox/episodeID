@@ -127,6 +127,15 @@ Changelog; release image tags identify their source commit.
 
 ## [Unreleased] — 2026-11-14
 
+### Fixed
+- **Explicit per-file rescans now force title-card OCR.** Selecting a row and rescanning
+  it means “inspect this file,” so that file is checked even if its dialogue previously
+  matched, even if summary evidence had settled it, and even when the series auto-probe
+  previously found no cards. Title-card detection now uses the real container duration
+  when a sample result only recorded a sample length. Normal series-wide scans keep
+  their normal scope and still skip already-confirmed files unless title cards are set to
+  check every file. Pinned by `tests/titlecard_forced_test.py`.
+
 ### Changed
 - **Duration now qualifies matches.** The Duration detector compares a file with the
   combined TVDB runtime for its expected episode(s) and reports actual versus expected

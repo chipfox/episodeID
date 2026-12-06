@@ -762,8 +762,9 @@ def job_scan(ctx, params):
     except Exception as e:  # noqa: BLE001 — never block a scan on this
         ctx.log(f"Couldn't move the old backup folder out of the series: {e}")
     videos = list_videos(root, s["backup_folder"])
+    forced_files = set(params.get("only") or [])
     if params.get("only"):
-        only = set(params["only"])
+        only = forced_files
         videos = [v for v in videos if str(v.relative_to(root)) in only]
     ctx.log(f"Scanning {len(videos)} video files in {root}")
     fast = bool(s["sampling_fast_path"]) and not params.get("full")
@@ -898,7 +899,7 @@ def job_scan(ctx, params):
     if fast and s.get("sample_expand") and matcher:
         _sample_confirmation_pass(videos_by_rel, files, matcher, eps, refs, s, ctx, lex)
 
-    scanned = [f for f in files if f.get("scope") != "sample"]
+    scanned = [f for f in files if f.get("scope") != "sample" or f["rel"] in forced_files]
     if scanned:
         _release_name_pass(series, scanned, ctx)
         cards = scanned
@@ -907,7 +908,8 @@ def job_scan(ctx, params):
                 and (series.get("options") or {}).get("title_cards", "auto") != "off"):
             confirmed = [f for f in scanned
                          if (f.get("summary_match") or {}).get("auto")
-                         and len(f.get("expected") or []) == 1]
+                         and len(f.get("expected") or []) == 1
+                         and f["rel"] not in forced_files]
             if confirmed:
                 keep = {f["rel"] for f in confirmed}
                 cards = [f for f in scanned if f["rel"] not in keep]
@@ -915,7 +917,7 @@ def job_scan(ctx, params):
                         "calibrated summary match")
         elif reread_cards:
             ctx.log("Title cards: manual re-read checks every scanned file, including summary-confirmed files.")
-        _titlecard_pass(series, cards, eps, ctx, reread=reread_cards)
+        _titlecard_pass(series, cards, eps, ctx, reread=reread_cards, forced=forced_files)
         for f in scanned:
             _label_local_from_card(f)
         _title_card_swaps(scanned, ctx)
@@ -1685,10 +1687,12 @@ def _titlecard_scope_all(options: dict, force: bool) -> bool:
     return force or options.get("title_cards_scope") == "all"
 
 
-def _titlecard_pass(series: dict, files: list[dict], eps: dict, ctx, reread: bool = False) -> None:
+def _titlecard_pass(series: dict, files: list[dict], eps: dict, ctx, reread: bool = False,
+                    forced: set[str] | None = None) -> None:
     s = get_settings()
     opts = dict(series.get("options") or {})
     configured_mode = opts.get("title_cards", "auto")
+    forced = set(forced or ())
     # An explicit card re-read means "inspect the cards", so it overrides the series'
     # normal skip rules below. The global kill switch remains authoritative.
     manual = bool(reread)
@@ -1754,14 +1758,18 @@ def _titlecard_pass(series: dict, files: list[dict], eps: dict, ctx, reread: boo
     done: set[str] = set()
     hit_times: list[float] = []
 
+    def video_duration(f: dict) -> float:
+        return float(f.get("file_duration") or f.get("duration") or 0)
+
     def run(f: dict, learned, keep_all: bool = False) -> list[dict]:
         searched: list = []
-        cards = titlecard.detect(root / f["rel"], float(f.get("duration") or 0), f["segments"],
+        duration = video_duration(f)
+        cards = titlecard.detect(root / f["rel"], duration, f["segments"],
                                  index, learned, runtime, ctx, force, len(f.get("expected") or []),
                                  searched, f.get("expected") or [], keep_all)
         f["title_scan"] = _merge_windows(searched)
         for c in cards:
-            starts = titlecard.episode_starts(float(f.get("duration") or 0), f["segments"], runtime,
+            starts = titlecard.episode_starts(duration, f["segments"], runtime,
                                               len(f.get("expected") or []))
             base = max([x for x in starts if x <= c["time"]] or [0.0])
             hit_times.append(c["time"] - base)
@@ -1806,7 +1814,7 @@ def _titlecard_pass(series: dict, files: list[dict], eps: dict, ctx, reread: boo
         for n, f in enumerate(sample):
             ctx.check_cancel()
             ctx.progress(n / len(sample), f"Title cards (opening titles): {Path(f['rel']).name}")
-            dur = float(f.get("duration") or 0)
+            dur = video_duration(f)
             starts = titlecard.episode_starts(dur, f["segments"], runtime, len(f["expected"]))
             for c in run(f, None, keep_all=True):
                 if not c.get("partial") and c.get("code") and c["code"] not in f["expected"]:
@@ -1876,20 +1884,26 @@ def _titlecard_pass(series: dict, files: list[dict], eps: dict, ctx, reread: boo
         else:
             ctx.log(f"Title cards: found on {hits}/{len(pool)} probe files — not used for this "
                     "series. (Force them on under Series options.)")
-            return
+            if not forced:
+                return
     elif configured_mode == "auto" and not manual and not status.get("has_cards"):
-        ctx.log("Title cards: skipped — the automatic probe found no cards for this series "
-                "(force them on under Series options).")
-        return
+        if forced:
+            ctx.log("Title cards: the auto probe did not confirm cards for this series, but the "
+                    "requested file was explicitly rescanned — checking it anyway.")
+        else:
+            ctx.log("Title cards: skipped — the automatic probe found no cards for this series "
+                    "(force them on under Series options).")
+            return
 
     todo = [f for f in files if f["rel"] not in done and f["status"] != "ERROR"
-            and (scope_all or f["status"] != "OK")]
+            and (f["rel"] in forced or scope_all or f["status"] != "OK")]
     if not todo:
         ctx.log(f"Title cards: no files needed a title-card pass ({len(files)} files already settled "
                 "or handled by the probe).")
         return
-    ctx.log(f"Title cards: checking {len(todo)} files"
-            + ("" if scope_all else " the dialogue match didn't already confirm") + ".")
+    explicit = " the explicitly requested files" if forced else (
+        "" if scope_all else " the dialogue match didn't already confirm")
+    ctx.log(f"Title cards: checking {len(todo)} files using{explicit}.")
     use_vision = llm.vision_available()
     for n, f in enumerate(todo):
         ctx.check_cancel()
