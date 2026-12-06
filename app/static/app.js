@@ -420,8 +420,7 @@ async function addSeriesDialog() {
     <input type="search" id="q" placeholder="Search your library, e.g. lighthouse" class="grow-input" style="width:100%" autocomplete="off">
     <div id="results" style="margin-top:10px"></div>
     <div id="step2"></div>
-    <div class="row" style="margin-top:12px"><a id="browse" style="cursor:pointer" class="small">Browse Folders</a>
-      <div class="spacer"></div><button class="btn" id="cancel">Cancel</button></div>
+    <div class="row" style="margin-top:12px"><div class="spacer"></div><button class="btn" id="cancel">Cancel</button></div>
     <div id="browser"></div>`);
   $("#cancel", box).onclick = closeModal;
   const q = $("#q", box);
@@ -431,6 +430,15 @@ async function addSeriesDialog() {
   async function list() {
     const my = ++seq;
     $("#step2", box).innerHTML = "";
+    if (!q.value.trim()) {
+      // Empty box: the folder browser IS the list — one folder view, not two
+      // stacked lists (the quick search used to show a capped first-40 dump
+      // above Browse Folders' complete list).
+      $("#results", box).innerHTML = "";
+      browseFolders($("#browser", box), identify);
+      return;
+    }
+    $("#browser", box).innerHTML = "";  // typing replaces the browser with matches
     try {
       const r = await api(`/api/folders/search?q=${encodeURIComponent(q.value.trim())}`);
       if (my !== seq) return;  // a newer keystroke already answered
@@ -440,7 +448,7 @@ async function addSeriesDialog() {
           ${f.tvdb_id ? `<span class="badge b-info">tvdb ${f.tvdb_id}</span>` : ""}
           ${f.added_id ? `<span class="badge b-ok">added</span>` : ""}
           <div class="path muted">${esc(f.path)}</div></div></div>`).join("") ||
-        `<div class="item muted">No folders in your library match “${esc(q.value)}”.</div>`}</div>
+        `<div class="item muted">No folders in your library match “${esc(q.value)}” — clear the search to browse them all.</div>`}</div>
         ${r.total > res.length ? `<div class="small muted" style="margin-top:4px">${r.total - res.length} more — keep typing to narrow down.</div>` : ""}`;
       $$("#results .item[data-i]", box).forEach((el) => el.onclick = () => {
         const f = res[+el.dataset.i];
@@ -452,7 +460,6 @@ async function addSeriesDialog() {
   q.oninput = () => { clearTimeout(timer); timer = setTimeout(list, 150); };
   q.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(timer); list(); } };
   list();
-  $("#browse", box).onclick = () => browseFolders($("#browser", box), identify);
 
   async function add(path, tvdbId) {
     try {

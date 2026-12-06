@@ -28,6 +28,23 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Review rename to S01E02").click()
     page.get_by_role("button", name="Stage decision").click()
     expect(page.get_by_role("button", name="Apply 1 change…")).to_be_enabled()
+
+    # Add series dialog: exactly one folder view at a time. The empty search box
+    # shows the complete browser inline (no capped quick-list stacked above it),
+    # typing swaps the browser for matches, clearing swaps it back.
+    page.goto(base + "/#/")
+    page.get_by_role("button", name="+ Add series").click()
+    assert page.locator("#browse").count() == 0, "duplicate Browse Folders link is back"
+    expect(page.locator("#browser #dirs .item[data-p]")).to_have_count(1, timeout=5000)
+    expect(page.locator("#results .item[data-i]")).to_have_count(0)
+    dialog_search = page.get_by_role("searchbox", name="Search your library, e.g. lighthouse")
+    dialog_search.press_sequentially("Example")
+    expect(page.locator("#results .item[data-i]")).to_have_count(1)
+    expect(page.locator("#browser #dirs .item[data-p]")).to_have_count(0)
+    dialog_search.fill("zzz qqq nothing")
+    expect(page.get_by_text("clear the search to browse them all")).to_be_visible()
+    dialog_search.fill("")
+    expect(page.locator("#browser #dirs .item[data-p]")).to_have_count(1)
     assert not errors, errors
     browser.close()
-print("PASS (search keeps focus, weak candidates lack approval, cancel is read-only, approval stages)")
+print("PASS (search keeps focus, weak candidates lack approval, cancel is read-only, approval stages, add-series shows one folder view)")

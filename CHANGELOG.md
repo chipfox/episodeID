@@ -6,12 +6,18 @@ Changelog; release image tags identify their source commit.
 ## [Unreleased] — 2026-11-20
 
 ### Fixed
+- **Add series shows one folder view, not two.** The dialog used to stack a
+  quick-list capped at the first 40 folders above Browse Folders' complete
+  list. Now the empty search box opens the complete browser inline; typing
+  replaces it with matches, clearing the box brings it back, and the
+  redundant Browse Folders link is gone.
 - **Browse Folders opens the picker.** The link only offered a toast and left an
   empty pane when the library root was unreachable; the folder view now reports the
   problem inline. The deployed media root pointed at the host path instead of the
   container's, so both Browse and library search found nothing; it is set to the
   in-container path.
-- The link reads **Browse Folders** (was "Browse folders instead…").
+- The folder picker opens straight from the search box (the old
+  "Browse folders instead…" link is gone with the duplicate list it opened).
 - **TVDB search finds shows with possessive names.** TVDB's search endpoint
   tokenizes literally, so "Mike Judge's Beavis and Butt-Head" returned nothing
   even though the series exists; the search now retries apostrophe-free spellings
