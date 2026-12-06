@@ -420,7 +420,7 @@ async function addSeriesDialog() {
     <input type="search" id="q" placeholder="Search your library, e.g. lighthouse" class="grow-input" style="width:100%" autocomplete="off">
     <div id="results" style="margin-top:10px"></div>
     <div id="step2"></div>
-    <div class="row" style="margin-top:12px"><a id="browse" style="cursor:pointer" class="small">Browse folders instead…</a>
+    <div class="row" style="margin-top:12px"><a id="browse" style="cursor:pointer" class="small">Browse Folders</a>
       <div class="spacer"></div><button class="btn" id="cancel">Cancel</button></div>
     <div id="browser"></div>`);
   $("#cancel", box).onclick = closeModal;
@@ -523,7 +523,11 @@ async function browseFolders(el, onPick) {
       $$("#dirs .item[data-p]", el).forEach((i) => i.onclick = () => load(i.dataset.p));
       $("#folder-info", el).textContent = d.path ? `${d.videos} video files directly in this folder` : "";
       $("#choose", el).disabled = !d.path;
-    } catch (e) { fail(e); }
+    } catch (e) {
+      // A failed load must say so in the pane — a blank box with only a toast
+      // reads as "the button did nothing".
+      el.innerHTML = `<div class="card">⚠ Couldn't open the folder view: ${esc(e.message)}</div>`;
+    }
   }
   $("#choose", el).onclick = () => onPick(current);
   load("");

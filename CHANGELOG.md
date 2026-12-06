@@ -5,6 +5,14 @@ Changelog; release image tags identify their source commit.
 
 ## [Unreleased] — 2026-11-20
 
+### Fixed
+- **Browse Folders opens the picker.** The link only offered a toast and left an
+  empty pane when the library root was unreachable; the folder view now reports the
+  problem inline. The deployed media root pointed at the host path instead of the
+  container's, so both Browse and library search found nothing; it is set to the
+  in-container path.
+- The link reads **Browse Folders** (was "Browse folders instead…").
+
 ### Changed
 - **Protect episode decisions from concurrent edits.** Slow evidence checks run
   outside the SQLite write lock. Approval rejects a changed draft, and series
