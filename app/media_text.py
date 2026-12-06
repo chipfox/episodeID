@@ -345,7 +345,11 @@ def _read_cached(path: Path, allow_sidecars: bool) -> dict | None:
 
 
 def cached_dialogue(video: Path) -> dict | None:
-    """The dialogue already read from this file, or None — never reads the file."""
+    """The dialogue already read from this file, or None — never reads the file.
+    A file replaced or deleted since the scan that named it has no cache to
+    read; callers treat that as "no text" and never crash."""
+    if not video.is_file():
+        return None
     return _read_cached(_cache_file(video), get_settings()["sidecar_subtitles"])
 
 
@@ -353,8 +357,10 @@ def cached_sample(video: Path, start: float, duration: float) -> dict | None:
     """The dialogue already read for this exact sample window, or None.
 
     Read-only like cached_dialogue(): showing what a scan saw must not start a
-    transcription or write a cache.
+    transcription or write a cache — and a vanished file has no cache.
     """
+    if not video.is_file():
+        return None
     return _read_cached(_cache_file(video, "sample", float(start), float(duration)),
                         get_settings()["sidecar_subtitles"])
 

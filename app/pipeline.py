@@ -2060,7 +2060,14 @@ def _llm_pass(series, files, eps, refs, ctx):
 def _llm_file(series, f, eps, claimed, no_ref, ctx, force: bool = False):
     """Ask the AI about one file's unsettled segments (force: every segment). Returns
     False if the AI endpoint failed."""
-    dlg = get_dialogue(Path(series["path"]) / f["rel"], ctx)
+    path = Path(series["path"]) / f["rel"]
+    if not path.is_file():
+        # Files swapped outside the app can vanish between the scan's enumeration
+        # and this pass — one gone file must not stop the AI fallback.
+        ctx.log(f"  {f['rel']}: the file is gone (replaced or deleted during the "
+                "scan?) — no AI check for it")
+        return True
+    dlg = get_dialogue(path, ctx)
     if dlg.get("language"):
         want = get_settings()["language"]
         ctx.log(f"  {f['rel']}: the dialogue is {dlg['language']}, not {want} — the "
